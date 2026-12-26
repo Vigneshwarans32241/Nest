@@ -128,6 +128,28 @@ class TestQueryParser:
 
         assert e.value.error_type == "UNKNOWN_FIELD_ERROR"
 
+    @pytest.mark.parametrize(
+        ("query", "expected_value"),
+        [
+            ("author:(esapi)", "(esapi)"),
+            ("author:[owasp]", "[owasp]"),
+            ("author:café", "café"),
+            ("author:தமிழ்", "தமிழ்"),
+            ("author:日本語", "日本語"),
+        ],
+    )
+    def test_unquoted_values_keep_punctuation_and_non_ascii(self, query, expected_value):
+        """Unquoted values keep brackets, accents and non-Latin scripts."""
+        assert self.parser.parse(query) == [
+            {"field": "author", "type": "string", "value": expected_value},
+        ]
+
+    def test_unquoted_non_ascii_value_parses_in_strict_mode(self):
+        """A non-ASCII unquoted value is parsed instead of rejected."""
+        assert self.strict_parser.parse("author:தமிழ்") == [
+            {"field": "author", "type": "string", "value": "தமிழ்"},
+        ]
+
     def test_date_format_validation(self):
         valid_dates = ["2023-12-31", '"2023-12-31"', '"2023-12-31', "20231231"]
         for date_str in valid_dates:
@@ -245,6 +267,18 @@ class TestQueryParser:
             QueryParser.decode_string_value("hello world")
 
         assert error.value.error_type == "STRING_VALUE_ERROR"
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            ("(ESAPI)", "(ESAPI)"),
+            ("café", "café"),
+            ("தமிழ்", "தமிழ்"),
+        ],
+    )
+    def test_decode_string_value_accepts_punctuation_and_non_ascii(self, value, expected):
+        """Decode unquoted values that contain brackets, accents or other scripts."""
+        assert QueryParser.decode_string_value(value) == expected
 
     def test_case_sensitivity_toggle(self):
         query = "Author:OWASP"
