@@ -8,9 +8,7 @@ from pyparsing import (
     ParseException,
     QuotedString,
     Regex,
-    Word,
     ZeroOrMore,
-    alphanums,
     one_of,
 )
 from pyparsing import (
@@ -136,7 +134,11 @@ class QueryParser:
         esc_char=ESCAPE_CHAR,
         quote_char=QUOTATION_CHAR,
     )
-    UNQUOTED_VALUE = Word(alphanums + '+-.<>=/_"')
+    # An unquoted value is any printable text that is not the ":" field separator, so
+    # values with brackets, accents or non-Latin scripts are parsed instead of being
+    # dropped (which silently removed the whole filter). Whitespace and control
+    # characters stay invalid so a value must still be a single token.
+    UNQUOTED_VALUE = Regex(r"[^\s:\x00-\x1f\x7f]+")
     COMPARISON_PATTERN = Group(COMPARISON_OPERATOR + UNQUOTED_VALUE)
     DECODED_STRING_VALUE = QUOTED_VALUE_DECODED | UNQUOTED_VALUE
     FIELD_VALUE = QUOTED_VALUE | UNQUOTED_VALUE
